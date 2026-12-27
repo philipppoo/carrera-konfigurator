@@ -103,15 +103,52 @@ test('Regeln: Neigung nur als Paar in gleicher Richtung, auch über den Anfang h
 });
 
 test('Regeln: Anlauf vor dem Looping', () => {
-  const kurz = K.pruefe(K.lies('2lg lo+ lg'));
-  assert.deepEqual(kurz.anlauf, [{ i: 2, mm: 684 }]);
-  assert.deepEqual(K.pruefe(K.lies('2lg lo+ lg'), { anlauf: 600 }).anlauf, []);
-  assert.deepEqual(K.pruefe(K.lies('2lg st rz kg lo+')).anlauf, []);
+  const nach = t => K.pruefe(K.lies(t)).anlauf;
+  assert.deepEqual(nach('ne+ na+ 2lg lo+ lg'), [{ i: 4, mm: 684, noetig: 1000 }]);
+  assert.deepEqual(K.pruefe(K.lies('ne+ na+ 2lg lo+'), { anlauf: 600 }).anlauf, []);
+  assert.deepEqual(nach('ne+ na+ 2lg st rz kg lo+'), []);
+  // ohne Neigung davor reicht eine lange Gerade
+  assert.deepEqual(nach('ak+ lg lo+'), []);
+  assert.deepEqual(nach('ne+ na+ lg ak+ lg lo+'), []);
+  assert.deepEqual(nach('ak+ 2kg lo+'), [{ i: 3, mm: 228, noetig: 342 }]);
   // beginnt die Liste mitten im Anlauf, zählt das Ende der Runde mit
   const v = K.VORLAGE, gedreht = [...v.slice(2), ...v.slice(0, 2)];
   assert.equal(K.pruefe(gedreht).gueltig, true);
   // ein zweiter Looping braucht seinen eigenen Anlauf
-  assert.equal(K.pruefe(K.lies('3lg lo+ lg lo+')).anlauf.length, 1);
+  assert.equal(K.pruefe(K.lies('3lg lo+ kg lo+')).anlauf.length, 1);
+});
+
+test('Regeln: nach einer Neigungskurve keine flache Kurve ohne lange Gerade', () => {
+  const f = (t, ring) => K.kurvenfehler(K.lies(t), ring);
+  assert.deepEqual(f('ne+ na+ ak+'), [2]);
+  assert.deepEqual(f('ne+ na+ 2kg vk-'), [4]);
+  assert.deepEqual(f('ne+ na+ lg ak+ ak+'), []);
+  assert.deepEqual(f('ne+ na+ st rz kg ak+'), []);
+  assert.deepEqual(f('ak+ ne+ na+ ne+ na+'), []);
+  assert.deepEqual(f('ak+ ne+ na+', true), [0]);
+});
+
+test('Platzhalter: Entfernen lässt die übrige Strecke liegen', () => {
+  const v = K.VORLAGE, l = K.alsLuecke(v, 0);
+  assert.deepEqual(K.lagen(l), K.lagen(v));
+  assert.equal(K.zaehle(l).lg, K.zaehle(v).lg - 1);
+  const p = K.pruefe(l);
+  assert.deepEqual([p.schluss.zu, p.gueltig, p.luecken], [true, false, [0]]);
+  assert.deepEqual(K.lies(K.schreibe(l)), l);
+  // Neigung geht immer als Paar
+  assert.equal(K.schreibe(K.alsLuecke(K.lies('lg ne+ na+'), 2)), 'lg ne+? na+?');
+});
+
+test('Platzhalter füllen: kleiner, gleich groß, mit Nachbarlücke', () => {
+  const f = (s, i, t) => K.schreibe(K.fuelle(K.lies(s), i, K.lies(t)).strecke);
+  assert.equal(f('lg? vk+', 0, 'kg'), 'kg kg? kg? vk+');
+  assert.equal(f('kg kg? kg? vk+', 1, 'st'), 'kg st kg? vk+');
+  assert.equal(f('kg? kg? kg? vk+', 1, 'lg'), 'lg vk+');
+  assert.equal(f('ne+? na+?', 0, 'vk+'), 'vk+');
+  assert.equal(f('vk+? lg', 0, 'ak+'), 'ak+ ak+? lg');
+  // passt nicht: ersetzt nur den Platzhalter
+  assert.equal(f('kg? vk+', 0, 'lg'), 'lg vk+');
+  assert.equal(f('lg? vk+', 0, 'ak-'), 'ak- vk+');
 });
 
 test('Bestand: fehlende Teile werden gemeldet', () => {

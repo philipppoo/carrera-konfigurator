@@ -1,6 +1,6 @@
 /* Offline-Betrieb: Alle Dateien liegen nach dem ersten Laden im Cache.
  * Mit Netz wird zuerst die aktuelle Fassung geholt, ohne Netz die gespeicherte. */
-const CACHE = 'carrera-konfigurator-1';
+const CACHE = 'carrera-konfigurator-2';
 const DATEIEN = ['./', 'index.html', 'css/stil.css', 'js/kern.js', 'js/suche.js', 'js/suche-start.js',
   'js/ansicht.js', 'js/speicher.js', 'js/app.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 

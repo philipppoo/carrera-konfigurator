@@ -15,6 +15,7 @@ const pruefeAlle = (erg, w) => {
   for (const v of erg.vorschlaege) {
     const p = K.pruefe(v.strecke, { ...w.einstellungen, bestand: w.bestand || K.BESTAND, dreh: v.dreh });
     assert.equal(p.gueltig, true, K.schreibe(v.strecke));
+    assert.deepEqual(K.kurvenfehler(v.strecke, true), []);
     assert.ok(p.rahmen.l <= w.laenge + 1 && p.rahmen.b <= w.breite + 1, `${p.rahmen.l} x ${p.rahmen.b}`);
     assert.equal(K.zaehle(v.strecke).lo, w.loopings);
     assert.equal(v.strecke[0].t, 'st');
@@ -60,8 +61,8 @@ test('Erklärungen statt stiller Abstriche', () => {
   };
   assert.match(g({ loopings: 3 }), /3 Loopings, im Bestand: 1\. Es fehlen 2/);
   assert.match(g({ bestand: { ...K.BESTAND, vk: 0, ak: 0, ne: 1, na: 1 } }), /Es fehlen 270 Grad/);
-  assert.match(g({ bestand: { ...K.BESTAND, lg: 1, kg: 0 } }), /Anlauf/);
-  assert.match(g({ laenge: 700, breite: 500 }), /Anlauf von 1026 mm/);
+  assert.match(g({ bestand: { ...K.BESTAND, lg: 1, kg: 0, vk: 0, ak: 0 } }), /Anlauf/);
+  assert.match(g({ laenge: 700, breite: 500, bestand: { ...K.BESTAND, vk: 0, ak: 0 } }), /Anlauf von 1026 mm/);
   assert.match(g({ breite: 400 }), /zu schmal/);
   assert.match(g({ loopings: 0 }), /Ohne Looping .* geraden Anzahl/);
   assert.match(g({ bestand: { ...K.BESTAND, na: 3 } }), /nur paarweise/);
@@ -70,7 +71,7 @@ test('Erklärungen statt stiller Abstriche', () => {
 });
 
 test('Knapp zu wenig Platz: nächstliegende Größe wird genannt', () => {
-  const e = suche({ alle: false, loopings: 1, laenge: 1500, breite: 570 }, 1, 1500);
+  const e = suche({ alle: false, loopings: 1, laenge: 1500, breite: 570, bestand: { ...K.BESTAND, vk: 0, ak: 0 } }, 1, 1500);
   assert.equal(e.vorschlaege.length, 0);
   assert.ok(e.naechste && e.naechste.laenge > 1500);
 });

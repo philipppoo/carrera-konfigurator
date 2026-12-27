@@ -36,7 +36,8 @@ function sucheFabrik(global) {
     if (achtel < 8) {
       sag(`Für einen Rundkurs sind Kurven mit zusammen mindestens 360 Grad nötig. Dein Bestand ergibt ${achtel * 45} Grad. Es fehlen ${360 - achtel * 45} Grad, z. B. ${n(Math.ceil((8 - achtel) / 2), 'Viertelkurve', 'Viertelkurven')}.`);
     }
-    const anlauf = Math.ceil(e.anlauf / FELD - 1e-9);
+    // ohne flache Kurven liegt vor jedem Looping eine Neigung
+    const anlauf = Math.ceil((b.vk + b.ak > 0 ? Math.min(e.anlauf, K.LANG) : e.anlauf) / FELD - 1e-9);
     if (w.loopings > 0 && felder < anlauf * w.loopings) {
       sag(`${n(w.loopings, 'Looping braucht', 'Loopings brauchen')} zusammen mindestens ${anlauf * w.loopings * FELD} mm Gerade als Anlauf. Vorhanden sind ${felder * FELD} mm.`);
     }
@@ -80,6 +81,13 @@ function sucheFabrik(global) {
     const paare = Math.min(b.ne, b.na), pflicht = w.alle ? b.st + b.rz : Math.min(1, b.st) + Math.min(1, b.rz);
     const einserMax = b.kg + (w.alle ? b.st + b.rz : pflicht);
     const anlauf = Math.ceil(e.anlauf / FELD - 1e-9);
+    const langFelder = K.LANG / FELD;
+    // Mindestzahl 114er-Felder in der Lücke vor Block i
+    const mindest = (bl, i) => {
+      const nachNeigung = bl[(i + bl.length - 1) % bl.length].k === 'N';
+      if (bl[i].k === 'O') return nachNeigung ? anlauf : Math.min(anlauf, langFelder);
+      return nachNeigung && bl[i].k !== 'N' ? langFelder : 0;
+    };
     const grossL = Math.max(w.laenge, w.breite), kleinB = Math.min(w.laenge, w.breite);
     const gruende = vorpruefung(w);
 
@@ -153,8 +161,10 @@ function sucheFabrik(global) {
         const r = ger.r[g];
         offen[r % 4] -= (istLang ? 3 : 1) * zahl * (r < 4 ? 1 : -1);
       };
-      for (let g = 0; g < n; g++) if (bl[g].k === 'O' && anlauf > 0) {
-        let l = Math.min(Math.floor(anlauf / 3), restL), k = anlauf - 3 * l;
+      for (let g = 0; g < n; g++) {
+        const m = mindest(bl, g);
+        if (!m) continue;
+        let l = Math.min(Math.floor(m / 3), restL), k = m - 3 * l;
         if (k > restK) { l++; k = 0; }
         if (l > restL) return null;
         setze(g, true, l); if (k) setze(g, false, k);
@@ -256,7 +266,7 @@ function sucheFabrik(global) {
     }
 
     const kopie = z => ({ bl: z.bl, r: z.r, lg: z.lg.slice(), kg: z.kg.slice() });
-    const anlaufOk = z => z.bl.every((q, i) => q.k !== 'O' || 3 * z.lg[i] + z.kg[i] >= anlauf);
+    const lueckenOk = z => z.bl.every((q, i) => 3 * z.lg[i] + z.kg[i] >= mindest(z.bl, i));
 
     // Ein Schritt der lokalen Suche; der Kreisschluss bleibt erhalten
     function nachbar(z) {
@@ -279,7 +289,7 @@ function sucheFabrik(global) {
         if (!partner.length) return null;
         feld[g]--; feld[h]--; feld[s]++; feld[partner[ganz(partner.length)]]++;
       }
-      return anlaufOk(y) ? y : null;
+      return lueckenOk(y) ? y : null;
     }
 
     function start(bl) {
