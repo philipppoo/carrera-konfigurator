@@ -1,0 +1,8 @@
+{
+  "name": "carrera-konfigurator",
+  "private": true,
+  "description": "Interaktiver Carrera-GO!!!-Streckenkonfigurator",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
