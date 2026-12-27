@@ -16,6 +16,19 @@ Sprache der Oberfläche und aller Antworten: **Deutsch**.
 - Die Streckensuche läuft im Browser, ohne die Oberfläche zu blockieren
 - Tests für Geometrie, Kreisschluss und Überschneidungen
 
+## Aufbau und Befehle
+- `js/kern.js`: Teile, Lage, Kreisschluss (exakt in ganzen Zahlen),
+  Überschneidungen, Regeln
+- `js/suche.js`: Vorprüfung mit Begründung und Streckensuche;
+  `js/suche-start.js` startet sie im Worker
+- `js/ansicht.js`: SVG, `js/speicher.js`: localStorage, `js/app.js`: Oberfläche
+- `sw.js`: Offline-Betrieb. Neue Dateien dort in `DATEIEN` eintragen und
+  `CACHE` hochzählen.
+- Klassische Skripte statt ES-Module, damit `index.html` per Doppelklick läuft.
+  Der Worker entsteht aus dem Quelltext von `kernFabrik` und `sucheFabrik`;
+  beide dürfen nichts von außerhalb benutzen.
+- Tests: `npm test` (nur Node, keine Abhängigkeiten)
+
 ## Teilebestand (Startwerte, alle mit + / - änderbar)
 
 | Anzahl | Teil | Maß |

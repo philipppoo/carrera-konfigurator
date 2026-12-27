@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Streckenkonfigurator für Carrera GO!!!</title>
+<meta name="description" content="Strecken aus dem eigenen Teilebestand planen, berechnen und speichern.">
+<meta name="theme-color" content="#c8102e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="css/stil.css">
+</head>
+<body>
+<header class="kopf">
+  <h1>Streckenkonfigurator <span>für Carrera GO!!!</span></h1>
+</header>
+<main class="seite">
+  <section class="buehne" id="buehne" aria-label="Große Ansicht">
+    <div class="titelzeile">
+      <h2 id="name"></h2>
+      <span class="status" id="status" role="status"></span>
+    </div>
+    <div class="bild" id="bild"><div id="zeichnung"></div><p id="kurz" class="kurz" aria-hidden="true"></p></div>
+    <div class="werkzeug">
+      <button type="button" id="spiegeln">Spiegeln</button>
+      <button type="button" id="drehen">Drehen</button>
+      <button type="button" id="zurueck">Rückgängig</button>
+      <button type="button" id="gross" aria-pressed="false">Vergrößern</button>
+      <button type="button" id="merken" class="haupt">Speichern</button>
+    </div>
+    <dl class="werte" id="werte"></dl>
+    <ul class="maengel" id="maengel"></ul>
+    <ul class="legende" id="legende" aria-label="Legende"></ul>
+  </section>
+
+  <section class="tafel">
+    <div class="reiter" role="tablist" aria-label="Bereiche">
+      <button type="button" role="tab" id="tab-vorschlag" aria-controls="feld-vorschlag">Vorschläge</button>
+      <button type="button" role="tab" id="tab-bauen" aria-controls="feld-bauen">Bauen</button>
+      <button type="button" role="tab" id="tab-liste" aria-controls="feld-liste">Liste</button>
+      <button type="button" role="tab" id="tab-bestand" aria-controls="feld-bestand">Bestand</button>
+      <button type="button" role="tab" id="tab-gespeichert" aria-controls="feld-gespeichert">Gespeichert</button>
+    </div>
+
+    <div role="tabpanel" id="feld-vorschlag" aria-labelledby="tab-vorschlag">
+      <form id="wuensche">
+        <div class="reihe">
+          <label>Länge max. (cm) <input type="number" id="w-laenge" min="40" max="2000" step="1" inputmode="numeric" required></label>
+          <label>Breite max. (cm) <input type="number" id="w-breite" min="40" max="2000" step="1" inputmode="numeric" required></label>
+        </div>
+        <fieldset class="wahl"><legend>Stil</legend>
+          <label><input type="radio" name="stil" value="lang"><span>Lang</span></label>
+          <label><input type="radio" name="stil" value="kurvig"><span>Kurvig</span></label>
+          <label><input type="radio" name="stil" value="schnell"><span>Schnell</span></label>
+        </fieldset>
+        <fieldset class="wahl"><legend>Teile</legend>
+          <label><input type="radio" name="alle" value="ja"><span>Alle verbauen</span></label>
+          <label><input type="radio" name="alle" value="nein"><span>Reste erlaubt</span></label>
+        </fieldset>
+        <div class="zeile"><span id="l-loop">Loopings</span><div class="zaehler" id="w-loopings"></div></div>
+        <button type="submit" class="haupt breit" id="berechnen">Strecken berechnen</button>
+      </form>
+      <div id="fortschritt" hidden><progress max="1" value="0" aria-label="Fortschritt der Suche"></progress><p id="fortschritt-text"></p></div>
+      <div id="ergebnis" aria-live="polite"></div>
+      <div id="karten" class="karten"></div>
+    </div>
+
+    <div role="tabpanel" id="feld-bauen" aria-labelledby="tab-bauen">
+      <p id="bau-ort" class="hinweis"></p>
+      <p id="bau-schluss" class="schlussinfo" aria-live="polite"></p>
+      <div id="palette" class="palette"></div>
+      <div class="werkzeug">
+        <button type="button" id="weg">Entfernen</button>
+        <button type="button" id="ans-ende">Auswahl aufheben</button>
+        <button type="button" id="leeren">Neu beginnen</button>
+      </div>
+    </div>
+
+    <div role="tabpanel" id="feld-liste" aria-labelledby="tab-liste">
+      <p class="hinweis">In Fahrtrichtung, Teil 1 zuerst. Gleiche Teile hintereinander sind zusammengefasst.</p>
+      <ol id="liste" class="aufbau"></ol>
+      <h3>Übrige Teile</h3>
+      <p id="uebrig"></p>
+    </div>
+
+    <div role="tabpanel" id="feld-bestand" aria-labelledby="tab-bestand">
+      <div id="bestand"></div>
+      <h3>Looping</h3>
+      <fieldset class="wahl"><legend>Ausfahrt versetzt nach</legend>
+        <label><input type="radio" name="seite" value="1"><span>Links</span></label>
+        <label><input type="radio" name="seite" value="-1"><span>Rechts</span></label>
+      </fieldset>
+      <div class="reihe">
+        <label>Anlauf davor (mm) <input type="number" id="e-anlauf" min="0" max="5000" step="1" inputmode="numeric"></label>
+        <label>Freiraum je Seite (mm) <input type="number" id="e-bereich" min="0" max="600" step="1" inputmode="numeric"></label>
+      </div>
+      <p class="hinweis">Der Freiraum gilt vor und hinter dem Looping auf 228 mm Breite. 171 mm ist geschätzt, bitte am eigenen Looping nachmessen.</p>
+      <button type="button" id="startwerte">Startwerte wiederherstellen</button>
+    </div>
+
+    <div role="tabpanel" id="feld-gespeichert" aria-labelledby="tab-gespeichert">
+      <div id="favoriten" class="karten"></div>
+    </div>
+  </section>
+</main>
+<dialog id="dialog">
+  <form method="dialog">
+    <label>Name der Strecke <input type="text" id="dialog-name" maxlength="60" autocomplete="off"></label>
+    <div class="werkzeug"><button value="nein" formnovalidate>Abbrechen</button><button value="ja" class="haupt" id="dialog-ja">Speichern</button></div>
+  </form>
+</dialog>
+<div id="meldung" class="meldung" role="status"></div>
+<noscript>Diese Seite braucht JavaScript.</noscript>
+<script src="js/kern.js"></script>
+<script src="js/suche.js"></script>
+<script src="js/suche-start.js"></script>
+<script src="js/ansicht.js"></script>
+<script src="js/speicher.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
