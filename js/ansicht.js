@@ -43,7 +43,7 @@
 
     strecke.forEach((teil, i) => {
       const { x, y, r } = pkt[i], def = K.TEILE[teil.t];
-      const kl = `teil t-${teil.t}${o.fehler.has(i) ? ' fehler' : ''}${o.auswahl === i ? ' gewaehlt' : ''}`;
+      const kl = `teil t-${teil.t}${teil.leer ? ' luecke' : ''}${o.fehler.has(i) ? ' fehler' : ''}${o.auswahl === i ? ' gewaehlt' : ''}`;
       const attr = o.klein ? '' : ` data-i="${i}"`;
       const m = mitte(x, y, r, teil, 0.5);
       if (def.art === 'o') {
@@ -56,14 +56,14 @@
           `<circle class="looping" cx="${z(x - h * s)}" cy="${z(-(y + h * c))}" r="57"/></g>`);
       } else {
         let innen = `<path class="flaeche" d="${band(x, y, r, teil, -57, 57)}"/>`;
-        if (!o.klein) {
+        if (!o.klein && !teil.leer) {
           innen += `<path class="spur" d="${band(x, y, r, teil, -29, -26)}${band(x, y, r, teil, 26, 29)}"/>`;
           if (def.art === 'g' && def.laenge === 6) for (const t of [0.17, 0.83]) {
             const q = mitte(x, y, r, teil, t);
             innen += `<path class="pfeil" d="M-14 -20L10 0L-14 20" transform="translate(${z(q.x)} ${z(-q.y)}) rotate(${z(-q.w)})"/>`;
           }
         }
-        if (teil.t === 'st') {
+        if (teil.t === 'st' && !teil.leer) {
           let karo = '';
           for (let a = 0; a < 6; a++) for (let b = 0; b < 2; b++) if ((a + b) % 2 === 0) karo += `M${92 + b * 10} ${-57 + a * 19}h10v19h-10z`;
           innen += `<path class="karo" d="${karo}" transform="translate(${z(x)} ${z(-y)}) rotate(${-r * 45})"/>`;

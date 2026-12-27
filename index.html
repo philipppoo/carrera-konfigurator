@@ -92,9 +92,10 @@
         <label><input type="radio" name="seite" value="-1"><span>Rechts</span></label>
       </fieldset>
       <div class="reihe">
-        <label>Anlauf davor (mm) <input type="number" id="e-anlauf" min="0" max="5000" step="1" inputmode="numeric"></label>
+        <label>Anlauf nach Neigung (mm) <input type="number" id="e-anlauf" min="0" max="5000" step="1" inputmode="numeric"></label>
         <label>Freiraum je Seite (mm) <input type="number" id="e-bereich" min="0" max="600" step="1" inputmode="numeric"></label>
       </div>
+      <p class="hinweis">Liegt vor dem Looping zuletzt keine Neigungskurve, reicht eine lange Gerade (342 mm).</p>
       <p class="hinweis">Der Freiraum gilt vor und hinter dem Looping auf 228 mm Breite. 171 mm ist geschätzt, bitte am eigenen Looping nachmessen.</p>
       <button type="button" id="startwerte">Startwerte wiederherstellen</button>
     </div>

@@ -53,7 +53,10 @@ Sprache der Oberfläche und aller Antworten: **Deutsch**.
 - Geschlossener Rundkurs
 - Keine Überschneidungen, auch nicht im Bereich des Loopings
 - Neigungskurven nur paarweise: Einfahrt + Ausfahrt ergeben 90 Grad
-- Vor jedem Looping ca. 1 m Gerade als Anlauf (Wert einstellbar)
+- Anlauf vor dem Looping: Ist die letzte Kurve davor eine Neigungskurve,
+  ca. 1 m Gerade (Wert einstellbar), sonst reicht eine lange Gerade (342 mm)
+- Nach einer Neigungskurve nie direkt eine flache Kurve, auch nicht in gleicher
+  Richtung: dazwischen mindestens eine lange Gerade (342 mm)
 - Passt nichts, erklären, was fehlt. Keine Loopings stillschweigend weglassen.
 
 ## Funktionen
@@ -66,6 +69,8 @@ Sprache der Oberfläche und aller Antworten: **Deutsch**.
   Aufbauliste, Spiegeln und Drehen
 - Selbst bauen: Teile anhängen und entfernen, Vorschlag übernehmen und ändern,
   live Restteile, Länge und Kreisschluss anzeigen
+- Entfernen eines gewählten Teils hinterlässt einen Platzhalter, die Strecke
+  rückt nicht nach. Das nächste Teil füllt ihn; "Lücke schließen" rückt nach.
 - Bestand und Lieblingsstrecken im Browser speichern (localStorage)
 
 ## Nicht gewünscht
@@ -74,8 +79,8 @@ Brücken, Kreuzungen, Spurwechsel, 3D, Fotoerkennung, Fahrsimulation, Chat
 ## Vorlage "Meine erste Strecke" (real aufgebaut, funktioniert)
 In Fahrtrichtung, L = Linkskurve, R = Rechtskurve:
 
-3x lang, Looping, 2x lang, 2x Neigung L, 2x lang, 2x Neigung L,
-2x Achtel L, 1x lang, 1x klein, 2x Achtel R, 3x lang, 1x Viertel R,
+3x lang, Looping, 2x lang, 2x Achtel L, 2x lang, 2x Neigung L,
+2x Neigung L, 1x lang, 1x klein, 2x Achtel R, 3x lang, 1x Viertel R,
 1x Viertel R, 1x lang, 1x klein, 1x lang, 1x Viertel L, 1x Viertel L,
 1x lang, Start, Rundenzähler, 2x klein, 1x lang, 2x Neigung L, 2x lang,
 2x Neigung L

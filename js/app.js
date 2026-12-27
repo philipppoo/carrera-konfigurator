@@ -24,6 +24,8 @@
   let wunsch = Sp.wuensche(Sp.lade('wuensche'));
   let favoriten = Sp.favoriten(Sp.lade('favoriten'));
   let akt = Sp.strecke(Sp.lade('aktuell')) || VORLAGE;
+  // eine alte, nie gespeicherte Fassung der Vorlage durch die berichtigte ersetzen
+  if (akt.name === VORLAGE.name && !favoriten.some(f => f.name === akt.name)) akt = VORLAGE;
   let auswahl = null;               // Index des angetippten Teils
   let verlauf = [];
   let vorschlaege = [], stopp = null;
@@ -58,7 +60,9 @@
       const paare = p.ueberschneidungen.slice(0, 4).map(([i, j]) => `${nr(i)} und ${nr(j)}`).join(', ');
       t.push(`Überschneidung bei Teil ${paare}${p.ueberschneidungen.length > 4 ? ' und weiteren' : ''}.`);
     }
-    for (const a of p.anlauf) t.push(`Anlauf vor Looping ${nr(a.i)}: ${Math.round(a.mm)} mm, nötig sind ${einst.anlauf} mm.`);
+    for (const a of p.anlauf) t.push(`Anlauf vor Looping ${nr(a.i)}: ${Math.round(a.mm)} mm, nötig sind ${a.noetig} mm.`);
+    if (p.kurven.length) t.push(`Zwischen Neigungskurve und flacher Kurve fehlt eine lange Gerade: Teil ${p.kurven.map(nr).join(', ')}.`);
+    if (p.luecken.length) t.push(`Noch nicht gefüllt: Platzhalter ${p.luecken.map(nr).join(', ')}.`);
     if (p.neigung.length) t.push(`Neigungskurve ohne passendes Gegenstück: Teil ${p.neigung.map(nr).join(', ')}.`);
     if (p.loopingSeite.length) t.push(`Der Looping (Teil ${p.loopingSeite.map(nr).join(', ')}) versetzt hier nach ${SEITE(-einst.loopingSeite)}, deiner nach ${SEITE(einst.loopingSeite)}. So lässt sich die Strecke nicht aufbauen.`);
     for (const f of p.fehlend) t.push(`Im Bestand fehlt: ${f.anzahl}x ${K.TEILE[f.t].name}.`);
@@ -75,17 +79,19 @@
 
   function zeige() {
     const p = pruefe(akt), s = akt.strecke;
-    const fehler = new Set([...p.ueberschneidungen.flat(), ...p.neigung, ...p.loopingSeite, ...p.anlauf.map(a => a.i)]);
+    const fehler = new Set([...p.ueberschneidungen.flat(), ...p.neigung, ...p.kurven, ...p.loopingSeite, ...p.anlauf.map(a => a.i)]);
     $('zeichnung').innerHTML = A.zeichne(s, { dreh: akt.dreh, auswahl, fehler, bereich: einst.loopingBereich });
     $('name').textContent = akt.name;
     const texte = maengelTexte(p), st = $('status');
-    st.className = 'status ' + (p.gueltig ? 'gut' : p.schluss.zu ? 'schlecht' : 'offen');
-    st.textContent = p.gueltig ? 'Geschlossen, alles passt' : p.schluss.zu ? 'Geschlossen, mit Fehlern' : 'Noch offen';
-    $('kurz').textContent = `${st.textContent} · ${meter(p.laenge)} · ${s.length} Teile`;
+    const luecken = p.luecken.length > 0;
+    st.className = 'status ' + (p.gueltig ? 'gut' : p.schluss.zu && !luecken ? 'schlecht' : 'offen');
+    st.textContent = p.gueltig ? 'Geschlossen, alles passt' : !p.schluss.zu ? 'Noch offen' : luecken ? 'Geschlossen, mit Lücken' : 'Geschlossen, mit Fehlern';
+    const anzahl = s.length - p.luecken.length;
+    $('kurz').textContent = `${st.textContent} · ${meter(p.laenge)} · ${anzahl} Teile`;
     $('kurz').className = 'kurz ' + st.className;
     $('maengel').replaceChildren(...texte.map(t => el('li', {}, t)));
     $('werte').replaceChildren(...[
-      ['Rundenlänge', meter(p.laenge)], ['Platzbedarf', platz(p.rahmen)], ['Teile', String(s.length)]
+      ['Rundenlänge', meter(p.laenge)], ['Platzbedarf', platz(p.rahmen)], ['Teile', String(anzahl)]
     ].map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
     const z = K.zaehle(s);
     $('legende').replaceChildren(...Object.keys(K.TEILE).filter(k => z[k]).map(k =>
@@ -114,36 +120,45 @@
           : [knopf('Einfügen', k === 'lo' ? einst.loopingSeite : 0)]));
     }));
     $('bau-ort').textContent = !akt.strecke.length ? 'Füge das erste Teil ein.'
-      : auswahl === null ? 'Neue Teile kommen ans Ende. Tippe in der Ansicht auf ein Teil, um dahinter einzufügen.'
+      : auswahl === null ? 'Neue Teile kommen ans Ende. Tippe in der Ansicht auf ein Teil, um es zu entfernen oder dahinter einzufügen.'
+        : akt.strecke[auswahl].leer ? `Platzhalter ${nr(auswahl)} ist gewählt. Das nächste Teil kommt genau dorthin.`
         : `Teil ${nr(auswahl)} (${teilName(akt.strecke[auswahl])}) ist gewählt. Neue Teile kommen dahinter.`;
     $('weg').disabled = !akt.strecke.length;
-    $('weg').textContent = auswahl === null ? 'Letztes Teil entfernen' : `Teil ${nr(auswahl)} entfernen`;
+    $('weg').textContent = auswahl === null ? 'Letztes Teil entfernen'
+      : akt.strecke[auswahl].leer ? `Lücke ${nr(auswahl)} schließen` : `Teil ${nr(auswahl)} entfernen`;
     $('ans-ende').disabled = auswahl === null;
     $('leeren').disabled = !akt.strecke.length;
-    $('bau-schluss').textContent = !akt.strecke.length ? '' : p.schluss.zu ? 'Der Kreis ist geschlossen.' : 'Der Kreis ist offen. ' + luecke(p.schluss);
+    $('bau-schluss').textContent = !akt.strecke.length ? '' : p.schluss.zu ? (p.luecken.length ? 'Der Kreis ist geschlossen, hat aber noch Lücken.' : 'Der Kreis ist geschlossen.') : 'Der Kreis ist offen. ' + luecke(p.schluss);
     $('bau-schluss').classList.toggle('zu', p.schluss.zu);
   }
-  const teilName = t => K.TEILE[t.t].name + (K.TEILE[t.t].art === 'k' ? ' ' + SEITE(t.d) : '');
+  const teilName = t => (t.leer ? 'Platzhalter: ' : '') + K.TEILE[t.t].name + (K.TEILE[t.t].art === 'k' ? ' ' + SEITE(t.d) : '');
   function geaendert(strecke, wahl) {
     setze({ name: akt.name.endsWith('(geändert)') || !akt.strecke.length ? akt.name : akt.name.slice(0, 48) + ' (geändert)', strecke, dreh: akt.dreh }, wahl);
   }
   function fuegeEin(teile) {
+    teile = teile.map(t => t.d ? t : { t: t.t });
+    if (auswahl !== null && akt.strecke[auswahl].leer) {
+      const f = K.fuelle(akt.strecke, auswahl, teile);
+      const offen = f.strecke.findIndex((t, i) => i > f.ende && t.leer);
+      geaendert(f.strecke, offen >= 0 ? offen : null);
+      return;
+    }
     let nach = auswahl === null ? akt.strecke.length - 1 : auswahl;
     // ein Neigungspaar nicht auseinanderreißen
     if (akt.strecke[nach] && akt.strecke[nach].t === 'ne' && akt.strecke[nach + 1] && akt.strecke[nach + 1].t === 'na') nach++;
     const s = akt.strecke.slice();
-    s.splice(nach + 1, 0, ...teile.map(t => t.d ? t : { t: t.t }));
+    s.splice(nach + 1, 0, ...teile);
     geaendert(s, auswahl === null ? null : nach + teile.length);
   }
+  /* Gewähltes Teil: wird Platzhalter, ein Platzhalter wird geschlossen.
+   * Ohne Auswahl verschwindet das letzte Teil. */
   function entferne() {
-    const s = akt.strecke, i = auswahl === null ? s.length - 1 : auswahl, n = s.length;
+    const s = akt.strecke, i = auswahl === null ? s.length - 1 : auswahl;
     if (i < 0) return;
-    const weg = [i];
-    const j = s[i].t === 'ne' ? (i + 1) % n : s[i].t === 'na' ? (i - 1 + n) % n : -1;
-    if (j >= 0 && j !== i && s[j].t === (s[i].t === 'ne' ? 'na' : 'ne') && s[j].d === s[i].d) weg.push(j);
-    const neu = s.filter((_, k) => !weg.includes(k));
-    const davor = Math.min(...weg) - 1;
-    geaendert(neu, auswahl === null || davor < 0 ? null : Math.min(davor, neu.length - 1));
+    if (auswahl !== null && !s[i].leer) { geaendert(K.alsLuecke(s, i), i); return; }
+    // beim echten Entfernen geht ein Neigungspaar gemeinsam
+    const paar = K.alsLuecke(s, i);
+    geaendert(s.filter((t, k) => k !== i && !(paar[k] !== t && !t.leer === !s[i].leer)), null);
   }
 
   /* ---------- Aufbauliste ---------- */
@@ -151,13 +166,13 @@
     const gruppen = [];
     akt.strecke.forEach((t, i) => {
       const g = gruppen[gruppen.length - 1];
-      if (g && g.t.t === t.t && g.t.d === t.d) g.bis = i; else gruppen.push({ t, von: i, bis: i });
+      if (g && g.t.t === t.t && g.t.d === t.d && !g.t.leer === !t.leer) g.bis = i; else gruppen.push({ t, von: i, bis: i });
     });
     $('liste').replaceChildren(...gruppen.map(g => {
       const anzahl = g.bis - g.von + 1;
       return el('li', {}, el('span', { class: 'nummer' }, anzahl > 1 ? `${nr(g.von)}–${nr(g.bis)}` : nr(g.von)),
-        el('i', { class: 'farbe f-' + g.t.t }),
-        el('span', {}, `${anzahl}x ${teilName(g.t)}${g.t.t === 'lo' ? `, Ausfahrt nach ${SEITE(g.t.d)} versetzt` : ''}`));
+        el('i', { class: 'farbe f-' + (g.t.leer ? 'leer' : g.t.t) }),
+        el('span', {}, `${anzahl}x ${teilName(g.t)}${g.t.t === 'lo' && !g.t.leer ? `, Ausfahrt nach ${SEITE(g.t.d)} versetzt` : ''}`));
     }));
     $('uebrig').textContent = resteText(akt.strecke);
   }
@@ -244,7 +259,7 @@
     if (!m.gruende.length) {
       texte.push(`In ${Math.round(m.ms / 1000)} Sekunden war keine Strecke dabei, die in ${g.laenge / 10} × ${g.breite / 10} cm passt. Das beweist nicht, dass es keine gibt.`);
       if (m.naechste) texte.push(`Am nächsten kam eine Strecke mit ${A.cm(m.naechste.laenge)} × ${A.cm(m.naechste.breite)} cm.`);
-      if (g.loopings) texte.push(`Jeder Looping braucht ${einst.anlauf} mm Anlauf und daneben eine freie Spur.`);
+      if (g.loopings) texte.push(`Jeder Looping braucht Anlauf (${einst.anlauf} mm nach einer Neigungskurve, sonst eine lange Gerade) und daneben eine freie Spur.`);
       if (g.alle) tipps.add('reste');
     }
     const knoepfe = [];

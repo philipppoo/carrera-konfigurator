@@ -15,6 +15,7 @@ function kernFabrik(global) {
   const EINHEIT = 57;          // mm, halbe Schienenbreite
   const BREITE = 114;
   const RADIUS = 171;
+  const LANG = 342;            // eine lange Gerade
   const TOLERANZ = 2;          // mm, Berührung zählt nicht als Überschneidung
   const W2 = Math.SQRT2;
 
@@ -232,7 +233,7 @@ function kernFabrik(global) {
   function zaehle(strecke) {
     const z = {};
     for (const k in TEILE) z[k] = 0;
-    for (const teil of strecke) z[teil.t]++;
+    for (const teil of strecke) if (!teil.leer) z[teil.t]++;
     return z;
   }
   function reste(strecke, bestand) {
@@ -246,27 +247,58 @@ function kernFabrik(global) {
     const n = strecke.length, fehler = [];
     const hol = i => i >= 0 && i < n ? strecke[i] : ring && n > 1 ? strecke[(i + n) % n] : null;
     strecke.forEach((teil, i) => {
-      if (teil.t !== 'ne' && teil.t !== 'na') return;
+      if (teil.leer || !geneigt(teil)) return;
       const p = hol(teil.t === 'ne' ? i + 1 : i - 1);
-      if (!p || p.t !== (teil.t === 'ne' ? 'na' : 'ne') || p.d !== teil.d) fehler.push(i);
+      if (!p || p.leer || p.t !== (teil.t === 'ne' ? 'na' : 'ne') || p.d !== teil.d) fehler.push(i);
     });
     return fehler;
   }
 
-  function anlaeufe(strecke, ring) {
-    const n = strecke.length, liste = [];
+  /* Gerade Strecke vor bzw. hinter Teil i bis zum nächsten Nicht-Geraden-Teil.
+   * Platzhalter in Geraden zählen nicht mit. */
+  function gerade(strecke, i, schritt, ring) {
+    const n = strecke.length;
+    let weg = 0;
+    for (let s = 1; s < n; s++) {
+      let j = i + s * schritt;
+      if (j < 0 || j >= n) { if (!ring) break; j = (j + n) % n; }
+      const teil = strecke[j];
+      if (TEILE[teil.t].art !== 'g') return { mm: weg, teil, i: j };
+      if (!teil.leer) weg += mm(teil);
+    }
+    return { mm: weg, teil: null };
+  }
+  const geneigt = teil => teil.t === 'ne' || teil.t === 'na';
+  const flach = teil => teil.t === 'vk' || teil.t === 'ak';
+
+  /* Anlauf je Looping: Liegt davor zuletzt eine Neigungskurve, gilt der
+   * eingestellte Anlauf, sonst reicht eine lange Gerade. */
+  function anlaeufe(strecke, ring, anlauf = EINSTELLUNGEN.anlauf) {
+    const liste = [];
     strecke.forEach((teil, i) => {
-      if (teil.t !== 'lo') return;
-      let weg = 0;
-      for (let s = 1; s < n; s++) {
-        let j = i - s;
-        if (j < 0) { if (!ring) break; j += n; }
-        if (TEILE[strecke[j].t].art !== 'g') break;
-        weg += mm(strecke[j]);
-      }
-      liste.push({ i, mm: weg });
+      if (teil.t !== 'lo' || teil.leer) return;
+      const v = gerade(strecke, i, -1, ring);
+      const nachNeigung = !!v.teil && !v.teil.leer && geneigt(v.teil);
+      liste.push({ i, mm: v.mm, noetig: nachNeigung ? anlauf : Math.min(anlauf, LANG) });
     });
     return liste;
+  }
+
+  // Flache Kurven, denen nach einer Neigungskurve die lange Gerade fehlt
+  function kurvenfehler(strecke, ring) {
+    const fehler = [];
+    strecke.forEach((teil, i) => {
+      if (teil.leer || !flach(teil)) return;
+      let weg = 0, j = i;
+      for (let s = 1; s < strecke.length; s++) {
+        const v = gerade(strecke, j, -1, ring);
+        weg += v.mm;
+        if (!v.teil || v.teil.leer || weg >= LANG) return;
+        if (v.teil.t !== 'lo') { if (geneigt(v.teil)) fehler.push(i); return; }
+        j = v.i;
+      }
+    });
+    return fehler;
   }
 
   function pruefe(strecke, opt) {
@@ -275,12 +307,14 @@ function kernFabrik(global) {
     const fs = formen(strecke, o.dreh, o.loopingBereich);
     const erg = {
       schluss: s,
-      laenge: strecke.reduce((sum, t) => sum + mm(t), 0),
+      laenge: strecke.reduce((sum, t) => sum + (t.leer ? 0 : mm(t)), 0),
+      luecken: strecke.map((t, i) => i).filter(i => strecke[i].leer),
       rahmen: rahmen(fs),
       ueberschneidungen: ueberschneidungen(fs, s.zu),
       neigung: neigungsfehler(strecke, s.zu),
-      anlauf: anlaeufe(strecke, s.zu).filter(a => a.mm < o.anlauf),
-      loopingSeite: strecke.map((t, i) => i).filter(i => strecke[i].t === 'lo' && strecke[i].d !== o.loopingSeite),
+      kurven: kurvenfehler(strecke, s.zu),
+      anlauf: anlaeufe(strecke, s.zu, o.anlauf).filter(a => a.mm < a.noetig),
+      loopingSeite: strecke.map((t, i) => i).filter(i => strecke[i].t === 'lo' && !strecke[i].leer && strecke[i].d !== o.loopingSeite),
       fehlend: []
     };
     if (o.bestand) {
@@ -288,35 +322,78 @@ function kernFabrik(global) {
       for (const k in r) if (r[k] < 0) erg.fehlend.push({ t: k, anzahl: -r[k] });
     }
     erg.gueltig = s.zu && !erg.ueberschneidungen.length && !erg.neigung.length &&
-      !erg.anlauf.length && !erg.loopingSeite.length && !erg.fehlend.length;
+      !erg.kurven.length && !erg.luecken.length && !erg.anlauf.length && !erg.loopingSeite.length && !erg.fehlend.length;
     return erg;
   }
 
   /* ---------- Umformen ---------- */
-  const spiegele = strecke => strecke.map(t => t.d ? { t: t.t, d: -t.d } : { t: t.t });
+  const spiegele = strecke => strecke.map(t => Object.assign({}, t, t.d ? { d: -t.d } : null));
 
-  // Kurzschrift: "3lg lo+ 2ne..." – Zahl, Kürzel, + für links, - für rechts
+  // Kurzschrift: "3lg lo+ 2ne..." – Zahl, Kürzel, + links, - rechts, ? Platzhalter
   function lies(text) {
     const strecke = [];
     for (const wort of text.trim().split(/\s+/).filter(Boolean)) {
-      const m = /^(\d*)([a-z]{2})([+-]?)$/.exec(wort);
+      const m = /^(\d*)([a-z]{2})([+-]?)(\??)$/.exec(wort);
       if (!m || !Object.prototype.hasOwnProperty.call(TEILE, m[2]) ||
           (TEILE[m[2]].art === 'g') !== (m[3] === '')) throw new Error('Unbekanntes Teil: ' + wort);
       for (let i = 0; i < (m[1] ? +m[1] : 1); i++) {
-        strecke.push(m[3] ? { t: m[2], d: m[3] === '+' ? 1 : -1 } : { t: m[2] });
+        const teil = m[3] ? { t: m[2], d: m[3] === '+' ? 1 : -1 } : { t: m[2] };
+        if (m[4]) teil.leer = true;
+        strecke.push(teil);
       }
     }
     return strecke;
   }
-  const schreibe = strecke => strecke.map(t => t.t + (t.d ? (t.d > 0 ? '+' : '-') : '')).join(' ');
+  const schreibe = strecke => strecke.map(t => t.t + (t.d ? (t.d > 0 ? '+' : '-') : '') + (t.leer ? '?' : '')).join(' ');
 
-  const VORLAGE = lies('3lg lo+ 2lg ne+ na+ 2lg ne+ na+ 2ak+ lg kg 2ak- 3lg vk- vk- lg kg lg ' +
+  const VORLAGE = lies('3lg lo+ 2lg 2ak+ 2lg ne+ na+ ne+ na+ lg kg 2ak- 3lg vk- vk- lg kg lg ' +
     'vk+ vk+ lg st rz 2kg lg ne+ na+ 2lg ne+ na+');
+
+  /* ---------- Platzhalter ---------- */
+  // Größe zum Verrechnen: Geraden in 114-mm-Feldern, Kurven in 45 Grad je Richtung
+  function mass(teil) {
+    const def = TEILE[teil.t];
+    if (def.art === 'g') return { art: 'g', n: def.laenge / 2 };
+    if (def.art === 'k') return { art: 'k' + teil.d, n: def.achtel };
+    return { art: 'o' + teil.d, n: 1 };
+  }
+  // Teil i (bei Neigung das ganze Paar) wird zum Platzhalter
+  function alsLuecke(strecke, i) {
+    const n = strecke.length, teil = strecke[i], weg = [i];
+    if (geneigt(teil)) {
+      const j = teil.t === 'ne' ? (i + 1) % n : (i - 1 + n) % n;
+      if (j !== i && geneigt(strecke[j]) && strecke[j].t !== teil.t && strecke[j].d === teil.d) weg.push(j);
+    }
+    return strecke.map((t, k) => weg.includes(k) ? Object.assign({}, t, { leer: true }) : t);
+  }
+  /* Setzt teile an die Stelle des Platzhalters i. Passende Nachbarlücken werden
+   * mitbenutzt, was übrig bleibt, bleibt Platzhalter. Ist das Neue größer,
+   * verschieben sich die folgenden Teile. */
+  function fuelle(strecke, i, teile) {
+    const art = mass(strecke[i]).art, neu = mass(teile[0]);
+    let von = i, bis = i, platz = mass(strecke[i]).n;
+    const bedarf = teile.reduce((s, t) => s + mass(t).n, 0);
+    const passt = k => strecke[k] && strecke[k].leer && mass(strecke[k]).art === art;
+    if (neu.art === art) {
+      while (platz < bedarf && passt(bis + 1)) platz += mass(strecke[++bis]).n;
+      while (platz < bedarf && passt(von - 1)) platz += mass(strecke[--von]).n;
+    }
+    const rest = [];
+    if (neu.art === art && art[0] !== 'o') {
+      for (let k = bedarf; k < platz; k++) {
+        rest.push(art === 'g' ? { t: 'kg', leer: true } : { t: 'ak', d: strecke[i].d, leer: true });
+      }
+    }
+    return {
+      strecke: [...strecke.slice(0, von), ...teile, ...rest, ...strecke.slice(bis + 1)],
+      erste: von, ende: von + teile.length - 1
+    };
+  }
 
   global.Kern = {
     EINHEIT, BREITE, RADIUS, TEILE, BESTAND, EINSTELLUNGEN, VORLAGE,
     mm, richtung, cosR, sinR, xMm, yMm, lagen, weiter, schluss, formen, formGerade, formKurve, formLooping,
-    ueberschneidungen, rahmen, zaehle, reste, neigungsfehler, anlaeufe, pruefe, spiegele, lies, schreibe
+    ueberschneidungen, rahmen, zaehle, reste, neigungsfehler, kurvenfehler, anlaeufe, alsLuecke, fuelle, LANG, pruefe, spiegele, lies, schreibe
   };
 }
 kernFabrik(typeof self !== 'undefined' ? self : globalThis);
